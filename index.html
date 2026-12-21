@@ -3,172 +3,162 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hoʻomaʻamaʻa ʻŌlelo</title>
+<title>Word Trail</title>
 <style>
 :root{--bg:#f6f4ec;--fg:#17251f;--card:#fff;--ac:#1d6b57;--line:#d5d0c0}
-@media(prefers-color-scheme:dark){:root{--bg:#101a16;--fg:#e8eee9;--card:#1a2822;--ac:#4fc3a1;--line:#2e4239}}
+[data-lang=is]{--ac:#2455a4}
+@media(prefers-color-scheme:dark){:root{--bg:#101a16;--fg:#e8eee9;--card:#1a2822;--ac:#4fc3a1;--line:#2e4239}[data-lang=is]{--ac:#7fb0ff}}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,sans-serif}
-h1{margin:0 0 8px;font-size:1.5rem}
-button,select,input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-button{cursor:pointer}
+body{margin:0 auto;max-width:560px;padding:16px;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,sans-serif}
+button,input{font:inherit;color:var(--fg);background:var(--card);border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;padding:10px 14px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
 a{color:var(--ac)}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
-nav button[aria-pressed=true]{background:var(--ac);color:var(--bg)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
-.big{font-size:1.9rem;text-align:center;min-height:110px;display:grid;place-content:center;width:100%}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tiles{grid-template-columns:repeat(3,1fr)}
-.tiles button{min-height:72px;font-size:.95rem}
-.ok{background:#2e8b57!important;color:#fff}
-.no{background:#a63d32!important;color:#fff}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 input{width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.row.between{justify-content:space-between}
+.main{background:var(--ac);color:var(--bg);border-color:var(--ac);width:100%;font-weight:700}
+.on{border-color:var(--ac);color:var(--ac)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.path{display:flex;flex-direction:column;align-items:center;gap:12px}
+.node{width:88px;height:88px;border-radius:50%;font-size:1.4rem;font-weight:700}
+.node.open{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.bar{flex:1;height:14px;background:var(--line);border-radius:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac)}
+.opts{display:grid;gap:8px}.two{grid-template-columns:1fr 1fr}
+.ok{background:#2e8b57!important;color:#fff!important}
+.no{background:#a63d32!important;color:#fff!important}
+h2{font-size:1.25rem}
 </style>
 </head>
 <body>
-<h1>Hoʻomaʻamaʻa ʻŌlelo</h1>
-<nav id="nav"></nav>
+<div class="row between"><div id="langs" class="row"></div><div id="stats"></div></div>
 <main id="app"></main>
 <script>
-// Format: Hawaiian=English. Original starter glosses; verify or extend against wehewehe.org.
-const SETS = {
-"Greetings":"aloha=hello, love;mahalo=thank you;aloha kakahiaka=good morning;aloha awakea=good midday;aloha ʻauinalā=good afternoon;aloha ahiahi=good evening;a hui hou=until we meet again;e komo mai=welcome, come in;ʻae=yes;ʻaʻole=no;maikaʻi=good",
-"ʻOhana":"ʻohana=family;makuahine=mother;makua kāne=father;keiki=child;kupuna=grandparent, ancestor;kaikamahine=girl, daughter;keikikāne=boy, son;wahine=woman;kāne=man;hoaaloha=friend",
-"ʻĀina":"ʻāina=land;kai=sea;mauna=mountain;awāwa=valley;kahawai=stream;wai=fresh water;ua=rain;lā=sun, day;mahina=moon;hōkū=star;makani=wind;ānuenue=rainbow;pōhaku=stone;pua=flower",
-"Holoholona":"ʻīlio=dog;pōpoki=cat;manu=bird;iʻa=fish;honu=turtle;puaʻa=pig;lio=horse;moa=chicken;manō=shark;koholā=whale;naiʻa=dolphin;pueo=owl",
-"Meaʻai":"meaʻai=food;kalo=taro;poi=poi (pounded taro);ʻulu=breadfruit;niu=coconut;maiʻa=banana;ʻuala=sweet potato;hua=fruit, egg;palaoa=bread, flour",
-"Helu":"ʻekahi=one;ʻelua=two;ʻekolu=three;ʻehā=four;ʻelima=five;ʻeono=six;ʻehiku=seven;ʻewalu=eight;ʻeiwa=nine;ʻumi=ten",
-"Waihoʻoluʻu":"ʻulaʻula=red;melemele=yellow;ʻōmaʻomaʻo=green;polū=blue;keʻokeʻo=white;ʻeleʻele=black;ʻākala=pink",
-"Hana":"hele=to go;hoʻi=to return;ʻai=to eat;inu=to drink;moe=to sleep;ala=to wake;noho=to sit, to live;kū=to stand;hana=to work;ʻike=to see, to know;lohe=to hear;heluhelu=to read;kākau=to write;hīmeni=to sing;holo=to run;ʻau=to swim",
-"Waiwai":"mālama=to care for;hoʻokipa=hospitality;pono=righteousness, balance;kuleana=responsibility;laulima=cooperation;haʻahaʻa=humility"
+// Format: target=English. Starter content: verify against the official dictionaries.
+const COURSES = {
+haw: { name:"ʻŌlelo Hawaiʻi", chars:"ʻāēīōū",
+ units:[
+ ["Greetings","aloha=hello;mahalo=thank you;aloha kakahiaka=good morning;aloha ahiahi=good evening;a hui hou=until we meet again;ʻae=yes;ʻaʻole=no;maikaʻi=good","Vowels: a e i o u. The ʻokina (ʻ) is a glottal stop. The kahakō (ā) lengthens a vowel. Both change meaning."],
+ ["ʻOhana","ʻohana=family;makuahine=mother;makua kāne=father;keiki=child;kupuna=grandparent;wahine=woman;kāne=man;hoaaloha=friend","“The” is usually ka. Use ke before words starting with k, e, a, o (with a few exceptions). Plural is nā."],
+ ["ʻĀina","ʻāina=land;kai=sea;mauna=mountain;awāwa=valley;wai=fresh water;ua=rain;makani=wind;ānuenue=rainbow","Modifiers follow the noun: ka mauna nui (the big mountain)."],
+ ["Holoholona","ʻīlio=dog;pōpoki=cat;manu=bird;iʻa=fish;honu=turtle;puaʻa=pig;lio=horse;manō=shark","He classifies: He honu kēlā (that is a turtle)."],
+ ["Helu","ʻekahi=one;ʻelua=two;ʻekolu=three;ʻehā=four;ʻelima=five;ʻeono=six;ʻehiku=seven;ʻumi=ten","The ʻe at the front of numbers is used in counting."]],
+ sentences:["Ua hele ke keiki=The child went","Ke ʻai nei au i ka poi=I am eating poi","ʻO Keoni koʻu inoa=My name is Keoni","Nui ka mauna=The mountain is big","He kumu ʻo ia=He or she is a teacher","Mai hele ʻoe=Do not go"],
+ look:w=>"https://wehewehe.org/gsdl2.85/cgi-bin/hdict?a=q&q="+encodeURIComponent(plain(w)), dict:"Wehewehe" },
+is: { name:"Íslenska", chars:"áéíóúýþðæö",
+ units:[
+ ["Kveðjur","hæ=hi;takk=thank you;góðan daginn=good day;góða nótt=good night;bless=goodbye;já=yes;nei=no;gott=good","Stress falls on the first syllable. Þ sounds like th in “thin”, ð like th in “this”."],
+ ["Fjölskylda","fjölskylda=family;móðir=mother;faðir=father;barn=child;systir=sister;bróðir=brother;kona=woman;vinur=friend","Nouns are masculine, feminine or neuter, and change form across four cases."],
+ ["Náttúra","land=land;sjór=sea;fjall=mountain;dalur=valley;vatn=water;rigning=rain;vindur=wind;regnbogi=rainbow","“The” attaches to the end: fjall, fjallið. Dalur, dalurinn."],
+ ["Dýr","hundur=dog;köttur=cat;fugl=bird;fiskur=fish;hestur=horse;kind=sheep;hvalur=whale;refur=fox","The verb normally sits in second position: Í dag sé ég hest."],
+ ["Tölur","einn=one;tveir=two;þrír=three;fjórir=four;fimm=five;sex=six;sjö=seven;tíu=ten","Numbers one to four change with gender and case."]],
+ sentences:["Ég heiti Anna=My name is Anna","Barnið er lítið=The child is small","Fjallið er stórt=The mountain is big","Ég borða fisk=I eat fish","Hún er kennari=She is a teacher","Í dag sé ég hest=Today I see a horse"],
+ look:w=>"https://bin.arnastofnun.is/leit/"+encodeURIComponent(w), dict:"BÍN" }
 };
-const GRAMMAR = [
-["Sounds","Vowels: a e i o u. Consonants: h k l m n p w and the ʻokina (ʻ), a glottal stop. The kahakō (ā) lengthens a vowel. Both change meaning: kau (to place), kāu (your), kaʻu (my)."],
-["Ka, ke, nā","“The” is usually ka. Use ke before words starting with k, e, a, o. A few exceptions exist (ke pā, plate). Plural is nā."],
-["Word order","The verb phrase comes first. Ua hele ke keiki. (The child went.)"],
-["Tense and aspect","Ua + verb: completed. Ke + verb + nei: happening now. E + verb + ana: ongoing or upcoming. E + verb: command or request. Mai + verb: don’t."],
-["He and ʻO","He classifies: He kumu ʻo ia. (He or she is a teacher.) ʻO identifies: ʻO Keoni koʻu inoa. (My name is Keoni.)"],
-["Describing","Modifiers follow the noun: ka hale nui (the big house). As a statement it leads: Nui ka hale. (The house is big.)"],
-["I, you, we","au, ʻoe, ʻo ia. Two people: kāua (you and me), māua (us, not you), ʻolua, lāua. Three or more: kākou, mākou, ʻoukou, lākou."],
-["O and A possession","O-class (koʻu): things you did not create or control, like name, house, body, parents. A-class (kaʻu): things you control or make, like your child, food, work."]
-];
-const KAKE = "ke keiki,ke kai,ke aloha,ke one,ke ola,ke kumu,ke alanui,ke akua,ka wai,ka mauna,ka hale,ka lā,ka pua,ka manu,ka ʻohana,ka ʻāina".split(",");
-const SENTENCES = [
-["Ua hele ke keiki","The child went"],["Ke ʻai nei au i ka poi","I am eating poi"],
-["E heluhelu ana ʻo ia i ka puke","He/she will be reading the book"],["ʻO Keoni koʻu inoa","My name is Keoni"],
-["Nui ka mauna","The mountain is big"],["Mai hele ʻoe","Don’t go"],
-["He kumu ʻo ia","He/she is a teacher"],["E komo mai ʻoukou","Come in, all of you"]
-];
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const plain=s=>s.normalize("NFD").replace(/[\u0304ʻ‘']/g,"").normalize("NFC");
+const norm=s=>s.normalize("NFC").toLowerCase().replace(/[‘’'`]/g,"ʻ").replace(/\s+/g," ").trim();
+const pair=s=>{const [t,e]=s.split("=");return {t,e}};
+let lang="haw", save={haw:0,is:0,xp:0,streak:0,day:""};
+try{Object.assign(save,JSON.parse(localStorage.getItem("trail"))||{})}catch{}
+const store=()=>{try{localStorage.setItem("trail",JSON.stringify(save))}catch{}};
+const day=(back=0)=>new Date(Date.now()-back*864e5).toLocaleDateString("en-CA");
+const course=()=>COURSES[lang];
+const words=i=>course().units[i][1].split(";").map(pair);
 
-const WORDS = Object.entries(SETS).flatMap(([set,s]) => s.split(";").map(p => { const [h,e] = p.split("="); return {set,h,e}; }));
-const $ = id => document.getElementById(id);
-const shuffle = a => { a = [...a]; for (let i=a.length-1;i>0;i--) { const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; };
-const plain = s => s.normalize("NFD").replace(/[\u0304ʻ‘']/g,"").normalize("NFC");
-const lookup = w => "https://wehewehe.org/gsdl2.85/cgi-bin/hdict?a=q&q=" + encodeURIComponent(plain(w));
-const link = (w,t) => `<a href="${lookup(w)}" target="_blank" rel="noopener">${t}</a>`;
-let set = "All", score = {right:0,total:0};
-try { score = JSON.parse(localStorage.getItem("olelo-score")) || score; } catch {}
-const pool = () => set === "All" ? WORDS : WORDS.filter(w => w.set === set);
-const picker = () => `<select id="set">${["All",...Object.keys(SETS)].map(s=>`<option ${s===set?"selected":""}>${s}</option>`).join("")}</select>`;
-const bindPicker = again => $("set").onchange = e => { set = e.target.value; again(); };
-const tally = () => `<p>Score: ${score.right}/${score.total}</p>`;
-
-function ask(prompt, options, answer, again, extra="") {
-  $("app").innerHTML = `${extra}<div class="card big">${prompt}</div><div class="grid">${shuffle(options).map(o=>`<button class="opt">${o}</button>`).join("")}</div>${tally()}<button id="next">Next</button>`;
-  let done = false;
-  document.querySelectorAll(".opt").forEach(b => b.onclick = () => {
-    if (done) return; done = true;
-    score.total++; if (b.textContent === answer) score.right++; else b.classList.add("no");
-    document.querySelectorAll(".opt").forEach(x => x.textContent === answer && x.classList.add("ok"));
-    try { localStorage.setItem("olelo-score", JSON.stringify(score)); } catch {}
-    $("app").querySelector("p").textContent = `Score: ${score.right}/${score.total}`;
-  });
-  $("next").onclick = again;
-  if ($("set")) bindPicker(again);
+function header(){
+  document.documentElement.dataset.lang=lang;
+  $("stats").textContent=`🔥 ${save.day>=day(1)?save.streak:0} · ⭐ ${save.xp}`;
+  $("langs").innerHTML="";
+  for(const k in COURSES){const b=document.createElement("button");b.textContent=COURSES[k].name;b.className=k===lang?"on":"";b.onclick=()=>{lang=k;home()};$("langs").append(b)}
 }
 
-const VIEWS = {
-  Vocab() {
-    $("app").innerHTML = picker() + `<input id="find" placeholder="Filter (ʻokina optional)"><div id="list"></div>`;
-    const draw = () => {
-      const q = plain($("find").value.toLowerCase());
-      const hits = pool().filter(w => plain(w.h+" "+w.e).toLowerCase().includes(q));
-      $("list").innerHTML = hits.map(w=>`<div class="card"><b>${w.h}</b>: ${w.e} · ${link(w.h,"Wehewehe")}</div>`).join("")
-        || `<div class="card">Not in starter set. ${link($("find").value,"Search Wehewehe")}</div>`;
-    };
-    $("find").oninput = draw; bindPicker(VIEWS.Vocab); draw();
-  },
-  Cards() {
-    let deck = shuffle(pool()), i = 0, flipped = false;
-    $("app").innerHTML = picker() + `<button id="card" class="card big"></button><div class="row"><button id="flip">Flip</button><button id="next">Next</button></div><p id="src"></p>`;
-    const draw = () => { const w = deck[i]; $("card").textContent = flipped ? w.e : w.h; $("src").innerHTML = link(w.h,"Check in Wehewehe"); };
-    $("card").onclick = $("flip").onclick = () => { flipped = !flipped; draw(); };
-    $("next").onclick = () => { i = (i+1) % deck.length; flipped = false; draw(); };
-    bindPicker(VIEWS.Cards); draw();
-  },
-  Quiz() {
-    const [w,...rest] = shuffle(pool()), reverse = Math.random() < .5;
-    const k = reverse ? "h" : "e";
-    const wrong = shuffle([...new Set((rest.length >= 3 ? rest : WORDS).map(x=>x[k]))].filter(x=>x!==w[k])).slice(0,3);
-    ask(reverse ? w.e : w.h, [w[k],...wrong], w[k], VIEWS.Quiz, picker());
-  },
-  Spelling() {
-    const w = shuffle(WORDS.filter(x => /[ʻāēīōū]/.test(x.h)))[0];
-    const n = w.h.normalize("NFD");
-    const variants = [plain(w.h), w.h.replace(/ʻ/g,""), n.replace(/\u0304/g,""), ("ʻ"+w.h).replace("ʻʻ",""),
-      w.h.replace(/[aeiou]/,v=>(v+"\u0304").normalize("NFC")), w.h.replace(/[aeiou](?=[^aeiou]*$)/,v=>(v+"\u0304").normalize("NFC"))];
-    const wrong = shuffle([...new Set(variants)].filter(v => v !== w.h)).slice(0,3);
-    ask(w.e, [w.h,...wrong], w.h, VIEWS.Spelling, "<p>Pick the correct spelling.</p>");
-  },
-  "Ka/Ke"() {
-    const [article,...noun] = shuffle(KAKE)[0].split(" ");
-    ask("___ " + noun.join(" "), ["ka","ke"], article, VIEWS["Ka/Ke"]);
-  },
-  Sentences() {
-    const [haw,eng] = shuffle(SENTENCES)[0];
-    let built = [];
-    $("app").innerHTML = `<div class="card">${eng}</div><div id="out" class="card big"></div><div class="row" id="bank"></div><div class="row"><button id="reset">Reset</button><button id="next">Next</button></div>`;
-    const words = shuffle(haw.split(" "));
-    const reset = () => {
-      built = []; $("out").textContent = "…"; $("out").className = "card big";
-      $("bank").innerHTML = "";
-      words.forEach(t => {
-        const b = document.createElement("button"); b.textContent = t;
-        b.onclick = () => { b.disabled = true; b.hidden = true; built.push(t); $("out").textContent = built.join(" ");
-          if (built.length === words.length) $("out").classList.add(built.join(" ") === haw ? "ok" : "no"); };
-        $("bank").append(b);
-      });
-    };
-    $("reset").onclick = reset; $("next").onclick = VIEWS.Sentences; reset();
-  },
-  Match() {
-    const pairs = shuffle(pool()).slice(0,6);
-    const tiles = shuffle(pairs.flatMap((w,id) => [{id,t:w.h},{id,t:w.e}]));
-    $("app").innerHTML = picker() + `<p id="msg">Pair each word with its meaning.</p><div class="grid tiles">${tiles.map(x=>`<button data-id="${x.id}">${x.t}</button>`).join("")}</div><div class="row"><button id="next">New board</button></div>`;
-    let first = null, left = pairs.length, misses = 0, locked = false;
-    document.querySelectorAll("[data-id]").forEach(b => b.onclick = () => {
-      if (locked || b === first || b.classList.contains("ok")) return;
-      if (!first) { first = b; b.style.borderColor = "var(--ac)"; return; }
-      const a = first; first = null; a.style.borderColor = "";
-      if (a.dataset.id === b.dataset.id) { a.classList.add("ok"); b.classList.add("ok"); if (!--left) $("msg").textContent = `Cleared. Misses: ${misses}`; }
-      else { misses++; locked = true; a.classList.add("no"); b.classList.add("no"); setTimeout(() => { a.classList.remove("no"); b.classList.remove("no"); locked = false; }, 600); }
-    });
-    bindPicker(VIEWS.Match); $("next").onclick = VIEWS.Match;
-  },
-  Grammar() {
-    $("app").innerHTML = GRAMMAR.map(([t,b])=>`<details class="card"><summary><b>${t}</b></summary><p>${b}</p></details>`).join("");
-  },
-  Sources() {
-    $("app").innerHTML = `<div class="card"><p><a href="https://wehewehe.org">Nā Puke Wehewehe ʻŌlelo Hawaiʻi</a> (dictionaries)</p><p><a href="https://www.ulukau.org">Ulukau</a> (Hawaiian electronic library)</p><p><a href="https://wehe.hilo.hawaii.edu">Wehe²wiki²</a> (UH Hilo and Ulukau)</p><p>Starter words and grammar notes are study aids. The dictionaries and your kumu outrank them.</p></div>`;
-  }
-};
-for (const name of Object.keys(VIEWS)) {
-  const b = document.createElement("button"); b.textContent = name;
-  b.onclick = () => { [...$("nav").children].forEach(x => x.setAttribute("aria-pressed", x === b)); VIEWS[name](); };
-  $("nav").append(b);
+function home(){
+  header();
+  $("app").innerHTML=`<div class="path">${course().units.map((u,i)=>`<button class="node ${i<=save[lang]?"open":""}" data-i="${i}" ${i>save[lang]?"disabled":""}>${i<save[lang]?"✓":i+1}</button><div>${u[0]}</div>`).join("")}</div><div class="row"><button id="dict">Dictionary</button></div>`;
+  document.querySelectorAll(".node").forEach(b=>b.onclick=()=>intro(+b.dataset.i));
+  $("dict").onclick=dictionary;
 }
-$("nav").firstChild.click();
+
+function intro(i){
+  $("app").innerHTML=`<h2>${course().units[i][0]}</h2><div class="card">${course().units[i][2]}</div>${words(i).map(w=>`<div class="card"><b>${w.t}</b>: ${w.e} · <a target="_blank" rel="noopener" href="${course().look(w.t)}">${course().dict}</a></div>`).join("")}<button class="main" id="go">Start lesson</button><div class="row"><button id="back">Back</button></div>`;
+  $("go").onclick=()=>lesson(i);$("back").onclick=home;
+}
+
+function lesson(i){
+  const all=words(i), picks=shuffle(all);
+  const queue=shuffle([
+    ...picks.slice(0,3).map(w=>({type:"choose",q:w.t,a:w.e,opts:all.map(x=>x.e)})),
+    ...picks.slice(3,6).map(w=>({type:"choose",q:w.e,a:w.t,opts:all.map(x=>x.t)})),
+    ...picks.slice(6,8).map(w=>({type:"type",q:w.e,a:w.t})),
+    ...shuffle(course().sentences.map(pair)).slice(0,2).map(s=>({type:"build",q:s.e,a:s.t}))
+  ]);
+  const total=queue.length; let done=0, hearts=5;
+  const next=()=>{
+    if(!hearts) return end(false);
+    if(!queue.length) return end(true);
+    const x=queue[0];
+    $("app").innerHTML=`<div class="row"><button id="quit">✕</button><div class="bar"><i style="width:${done/total*100}%"></i></div><span>❤️ ${hearts}</span></div><h2></h2><div id="body"></div><div id="fb"></div><button class="main" id="check" disabled>Check</button>`;
+    $("quit").onclick=home;
+    document.querySelector("h2").textContent=(x.type==="build"?"Build: ":x.type==="type"?"Type: ":"Pick: ")+x.q;
+    let answer="";
+    const set=v=>{answer=v;$("check").disabled=!v};
+    const btn=(text,parent,fn)=>{const b=document.createElement("button");b.textContent=text;b.onclick=()=>fn(b);parent.append(b);return b};
+    const body=$("body");
+    if(x.type==="choose"){
+      body.className="opts";
+      shuffle([x.a,...shuffle(x.opts.filter(o=>o!==x.a)).slice(0,3)]).forEach(o=>btn(o,body,b=>{body.querySelectorAll("button").forEach(n=>n.classList.remove("on"));b.classList.add("on");set(o)}));
+    } else if(x.type==="type"){
+      body.innerHTML=`<input id="in" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row"></div>`;
+      const input=$("in");input.oninput=()=>set(input.value.trim());
+      input.onkeydown=e=>{if(e.key==="Enter"&&answer)$("check").click()};
+      [...course().chars].forEach(c=>btn(c,body.lastChild,()=>{input.setRangeText(c,input.selectionStart,input.selectionEnd,"end");input.focus();set(input.value.trim())}));
+    } else {
+      body.innerHTML=`<div class="card row" style="min-height:70px"></div><div class="row"></div>`;
+      const [out,bank]=body.children;
+      const sync=()=>set([...out.children].map(n=>n.textContent).join(" "));
+      shuffle(x.a.split(" ")).forEach(t=>btn(t,bank,b=>{(b.parentNode===bank?out:bank).append(b);sync()}));
+    }
+    $("check").onclick=()=>{
+      const good=norm(answer)===norm(x.a);
+      queue.shift();
+      if(good)done++; else {hearts--;queue.push(x)}
+      body.querySelectorAll("button,input").forEach(n=>n.disabled=true);
+      $("fb").className="card "+(good?"ok":"no");
+      $("fb").textContent=good?"Correct.":"Answer: "+x.a;
+      $("check").textContent="Continue";$("check").onclick=next;
+    };
+  };
+  const end=won=>{
+    if(won){
+      save.xp+=10+hearts;
+      if(save.day!==day()){save.streak=save.day===day(1)?save.streak+1:1;save.day=day()}
+      save[lang]=Math.max(save[lang],i+1);store();
+    }
+    header();
+    $("app").innerHTML=`<div class="card"><h2>${won?"Lesson cleared":"Out of hearts"}</h2><p>${won?"+"+(10+hearts)+" XP":"Retry the unit."}</p></div><button class="main" id="go">Continue</button>`;
+    $("go").onclick=home;
+  };
+  next();
+}
+
+function dictionary(){
+  $("app").innerHTML=`<h2>${course().dict}</h2><input id="w" placeholder="Word"><div class="row"><button id="s">Look up</button><button id="back">Back</button></div><div id="res"></div>`;
+  $("back").onclick=home;
+  $("s").onclick=async()=>{
+    const w=$("w").value.trim(), res=$("res"); if(!w)return;
+    res.innerHTML=`<div class="card"><a target="_blank" rel="noopener" href="${course().look(w)}">Open in ${course().dict}</a></div>`;
+    if(lang!=="is")return;
+    const info=document.createElement("div");info.className="card";info.textContent="Querying BÍN…";res.prepend(info);
+    try{
+      const r=await fetch("https://bin.arnastofnun.is/api/ord/"+encodeURIComponent(w));
+      const hits=(await r.json()).filter(h=>h.ord);
+      info.textContent=hits.length?hits.map(h=>`${h.ord} (${h.ofl_heiti||h.ofl||"?"})`).join(", "):"No match.";
+    }catch{info.textContent="Live query failed. Use the link."}
+  };
+}
+home();
 </script>
 </body>
 </html>
